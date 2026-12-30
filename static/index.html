@@ -260,6 +260,98 @@
       font-size: 0.85rem;
     }
 
+    .plan-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .plan-field {
+      background: #0a1222;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .plan-field label {
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+    .plan-field input, .plan-field select {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 700;
+      outline: none;
+    }
+    .plan-field select option {
+      background: #0f172a;
+      color: var(--text);
+    }
+
+    .set-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      font-size: 0.8rem;
+      color: #a7f3d0;
+    }
+    .set-status.completed {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+
+    .rest-card {
+      display: none;
+      margin-bottom: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.48);
+      text-align: center;
+    }
+    .rest-card.open { display: block; }
+    .rest-title {
+      font-size: 0.82rem;
+      color: #fcd34d;
+      font-weight: 700;
+    }
+    .rest-time {
+      font-size: 2rem;
+      font-weight: 800;
+      color: #fef3c7;
+      margin: 2px 0 8px;
+      letter-spacing: 1px;
+    }
+    .rest-bar-bg {
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.7);
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .rest-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+      transition: width 0.25s linear;
+    }
+    .rest-actions {
+      display: flex;
+      gap: 8px;
+    }
+
     .tip {
       font-size: 0.79rem;
       color: var(--muted);
@@ -404,6 +496,7 @@
         <span id="runPill" class="pill">متوقف</span>
         <span id="modePill" class="pill">2D</span>
         <span id="fpsPill" class="pill">FPS: 0</span>
+        <button id="btnVoiceMode" class="pill ok" type="button" style="cursor:pointer;" title="تغيير وضع التوجيه الصوتي">صوت + نغمات</button>
         <span id="modelPill" class="pill warn">جاري التحقق من النموذج...</span>
         <button id="btnShutdownServer" class="btn btn-danger" style="flex:0 0 auto;padding:5px 12px;font-size:0.78rem;">إيقاف السيرفر</button>
       </div>
@@ -453,6 +546,42 @@
         </div>
         <div class="progress-bar-bg">
           <div id="progressFill" class="progress-bar-fill"></div>
+        </div>
+
+        <div id="setStatusBar" class="set-status">
+          <span id="setStatusText">جاهز — الجولة 1 من 3</span>
+          <span id="setRepsGoal">0 / 12 تكرار</span>
+        </div>
+
+        <div id="restCard" class="rest-card" role="status" aria-live="polite">
+          <div id="restTitle" class="rest-title">استراحة بين الجولات</div>
+          <div id="restTime" class="rest-time">01:00</div>
+          <div class="rest-bar-bg"><div id="restBarFill" class="rest-bar-fill"></div></div>
+          <div class="rest-actions">
+            <button id="btnRestPlus15" class="btn" type="button">+15 ث</button>
+            <button id="btnRestSkip" class="btn btn-primary" type="button">تخطي الراحة</button>
+          </div>
+        </div>
+
+        <div class="plan-grid">
+          <div class="plan-field">
+            <label for="inputTargetSets">الجولات</label>
+            <input id="inputTargetSets" type="number" min="1" max="10" value="3" />
+          </div>
+          <div class="plan-field">
+            <label for="inputTargetReps">التكرارات / جولة</label>
+            <input id="inputTargetReps" type="number" min="1" max="50" value="12" />
+          </div>
+          <div class="plan-field">
+            <label for="inputRestSec">الراحة</label>
+            <select id="inputRestSec">
+              <option value="30">30 ث</option>
+              <option value="45">45 ث</option>
+              <option value="60" selected>60 ث</option>
+              <option value="90">90 ث</option>
+              <option value="120">120 ث</option>
+            </select>
+          </div>
         </div>
 
         <div class="source-row">
@@ -632,21 +761,30 @@
         modePill.textContent = is3d ? "تتبّع 3D" : "تتبّع 2D";
         modePill.className = "pill " + (is3d ? "ok" : "warn");
       }
-      el("mReps").textContent = t.reps ?? 0;
+      const curReps = Number(t.reps ?? 0);
+      const curForm = Number(t.form_score ?? 100);
+      el("mReps").textContent = curReps;
       const asym = Number(t.asymmetry_deg ?? 0);
       el("mAngle").textContent = asym >= 10
         ? `${Math.round(t.angle ?? 0)}° (فرق ${Math.round(asym)}°)`
         : `${Math.round(t.angle ?? 0)}°`;
-      el("mForm").textContent = `${Math.round(t.form_score ?? 100)}%`;
+      el("mForm").textContent = `${Math.round(curForm)}%`;
       el("mCal").textContent = Number(t.calories ?? 0).toFixed(1);
       const prog = Math.max(0, Math.min(100, Number(t.progress ?? 0)));
       el("mProgress").textContent = `${Math.round(prog)}%`;
       el("progressFill").style.width = `${prog}%`;
 
       const fb = el("feedbackBox");
-      fb.textContent = t.feedback_ar || "استعد داخل إطار الكاميرا";
-      fb.className = "feedback-banner" + ((t.form_score ?? 100) < 80 ? " warn" : "");
+      const fbText = t.feedback_ar || "استعد داخل إطار الكاميرا";
+      if (sessionState.phase === "resting") {
+        fb.textContent = `استراحة بين الجولات — المتبقي ${formatMMSS(sessionState.restRemaining)}`;
+        fb.className = "feedback-banner warn";
+      } else {
+        fb.textContent = fbText;
+        fb.className = "feedback-banner" + (curForm < 80 ? " warn" : "");
+      }
 
+      handleWorkoutProgress(running, curReps, curForm, Number(t.calories ?? 0), fbText);
       showError(data.last_error || "");
     }
 
@@ -656,6 +794,288 @@
         const data = await api("/api/status");
         applyStatus(data);
       } catch (_) {}
+    }
+
+    // ------------------------------------------------------------------
+    // VoiceCoach: Web Audio chimes + Arabic SpeechSynthesis with cooldown
+    // ------------------------------------------------------------------
+    const VOICE_MODES = ["full", "beeps", "muted"]; // صوت + نغمات | نغمات فقط | مكتوم
+    const VOICE_LABELS = { full: "صوت + نغمات", beeps: "نغمات فقط", muted: "الصوت مكتوم" };
+    let voiceMode = "full";
+    let audioCtx = null;
+    let lastSpeakAt = 0;
+    let lastSpokenMsg = "";
+
+    function ensureAudioCtx() {
+      if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, durationMs = 110, type = "sine", gainVal = 0.08, delayMs = 0) {
+      if (voiceMode === "muted") return;
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      const start = ctx.currentTime + delayMs / 1000;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(gainVal, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + durationMs / 1000);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + durationMs / 1000 + 0.02);
+    }
+
+    const VoiceCoach = {
+      repBeep() { playTone(660, 110, "sine", 0.07); },
+      countdownBeep() { playTone(520, 90, "triangle", 0.07); },
+      setComplete() {
+        playTone(587, 130, "sine", 0.08, 0);
+        playTone(880, 180, "sine", 0.09, 140);
+      },
+      workoutComplete() {
+        playTone(523, 140, "sine", 0.08, 0);
+        playTone(659, 140, "sine", 0.08, 150);
+        playTone(784, 220, "sine", 0.09, 300);
+      },
+      speak(text, force = false) {
+        if (voiceMode !== "full" || !text || !("speechSynthesis" in window)) return;
+        const now = Date.now();
+        if (!force && (now - lastSpeakAt < 4500 || text === lastSpokenMsg)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = "ar-SA";
+          const voices = window.speechSynthesis.getVoices() || [];
+          const arVoice = voices.find((v) => (v.lang || "").toLowerCase().startsWith("ar"));
+          if (arVoice) u.voice = arVoice;
+          u.rate = 1.0;
+          window.speechSynthesis.speak(u);
+          lastSpeakAt = now;
+          lastSpokenMsg = text;
+        } catch (_) {}
+      },
+    };
+
+    if (el("btnVoiceMode")) {
+      el("btnVoiceMode").onclick = () => {
+        ensureAudioCtx();
+        const idx = VOICE_MODES.indexOf(voiceMode);
+        voiceMode = VOICE_MODES[(idx + 1) % VOICE_MODES.length];
+        const btn = el("btnVoiceMode");
+        btn.textContent = VOICE_LABELS[voiceMode];
+        btn.className = "pill " + (voiceMode === "muted" ? "" : (voiceMode === "full" ? "ok" : "warn"));
+        if (voiceMode !== "muted") playTone(600, 80);
+      };
+    }
+
+    // ------------------------------------------------------------------
+    // Sets / Reps / Rest Timer state machine
+    // ------------------------------------------------------------------
+    const sessionState = {
+      phase: "idle", // "idle" | "active_set" | "resting" | "completed"
+      targetSets: 3,
+      targetReps: 12,
+      restSec: 60,
+      currentSet: 1,
+      completedSets: 0,
+      totalReps: 0,
+      totalCalories: 0,
+      formWeightedSum: 0,
+      lastSeenReps: 0,
+      startedAtMs: 0,
+      restTotal: 60,
+      restRemaining: 0,
+      restInterval: null,
+    };
+
+    function readPlanConfig() {
+      const targetSets = Math.max(1, Math.min(10, parseInt(el("inputTargetSets")?.value || "3", 10) || 3));
+      const targetReps = Math.max(1, Math.min(50, parseInt(el("inputTargetReps")?.value || "12", 10) || 12));
+      const restSec = Math.max(5, Math.min(600, parseInt(el("inputRestSec")?.value || "60", 10) || 60));
+      return { targetSets, targetReps, restSec };
+    }
+
+    function formatMMSS(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      const mm = String(Math.floor(s / 60)).padStart(2, "0");
+      const ss = String(s % 60).padStart(2, "0");
+      return `${mm}:${ss}`;
+    }
+
+    function clearRestTimer() {
+      if (sessionState.restInterval) {
+        clearInterval(sessionState.restInterval);
+        sessionState.restInterval = null;
+      }
+      el("restCard")?.classList.remove("open");
+    }
+
+    function renderSetStatus(curSetReps = 0) {
+      const bar = el("setStatusBar");
+      const txt = el("setStatusText");
+      const goal = el("setRepsGoal");
+      if (!bar || !txt || !goal) return;
+      bar.classList.remove("completed");
+      if (sessionState.phase === "idle") {
+        const cfg = readPlanConfig();
+        txt.textContent = `جاهز — الجولة 1 من ${cfg.targetSets}`;
+        goal.textContent = `0 / ${cfg.targetReps} تكرار`;
+      } else if (sessionState.phase === "active_set") {
+        txt.textContent = `الجولة ${sessionState.currentSet} من ${sessionState.targetSets}`;
+        goal.textContent = `${curSetReps} / ${sessionState.targetReps} تكرار`;
+      } else if (sessionState.phase === "resting") {
+        txt.textContent = `انتهت الجولة ${sessionState.completedSets} من ${sessionState.targetSets}`;
+        goal.textContent = `استراحة قبل الجولة ${sessionState.currentSet}`;
+      } else if (sessionState.phase === "completed") {
+        bar.classList.add("completed");
+        txt.textContent = `✓ اكتملت الخطة (${sessionState.completedSets}/${sessionState.targetSets} جولات)`;
+        goal.textContent = `الإجمالي: ${sessionState.totalReps} تكرار`;
+      }
+    }
+
+    function renderRestCard() {
+      const card = el("restCard");
+      if (!card) return;
+      if (sessionState.phase !== "resting") {
+        card.classList.remove("open");
+        return;
+      }
+      card.classList.add("open");
+      el("restTitle").textContent = `استراحة قبل الجولة ${sessionState.currentSet} من ${sessionState.targetSets}`;
+      el("restTime").textContent = formatMMSS(sessionState.restRemaining);
+      const pct = sessionState.restTotal > 0
+        ? Math.max(0, Math.min(100, (sessionState.restRemaining / sessionState.restTotal) * 100))
+        : 0;
+      el("restBarFill").style.width = `${pct}%`;
+    }
+
+    async function beginNextSet() {
+      clearRestTimer();
+      sessionState.phase = "active_set";
+      sessionState.lastSeenReps = 0;
+      try {
+        await api("/api/reset", { method: "POST" });
+      } catch (_) {}
+      VoiceCoach.repBeep();
+      VoiceCoach.speak(`ابدأ الجولة ${sessionState.currentSet}`, true);
+      renderSetStatus(0);
+    }
+
+    function startRestTimer() {
+      clearRestTimer();
+      sessionState.phase = "resting";
+      sessionState.restTotal = sessionState.restSec;
+      sessionState.restRemaining = sessionState.restSec;
+      renderRestCard();
+      renderSetStatus(0);
+      sessionState.restInterval = setInterval(() => {
+        sessionState.restRemaining -= 1;
+        if (sessionState.restRemaining <= 3 && sessionState.restRemaining > 0) {
+          VoiceCoach.countdownBeep();
+        }
+        renderRestCard();
+        if (sessionState.restRemaining <= 0) {
+          beginNextSet();
+        }
+      }, 1000);
+    }
+
+    async function saveAccumulatedWorkout(stopCamera = false) {
+      const totalReps = sessionState.totalReps;
+      const elapsedSec = sessionState.startedAtMs
+        ? Math.max(1, Math.round((Date.now() - sessionState.startedAtMs) / 1000))
+        : 0;
+      if (stopCamera) {
+        try {
+          const res = await api("/api/stop?save=false", { method: "POST" });
+          if (res?.status) applyStatus(res.status);
+        } catch (_) {}
+      }
+      if (totalReps > 0) {
+        const avgForm = sessionState.formWeightedSum / totalReps;
+        try {
+          await api("/api/sessions/save", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              exercise: selectedExercise,
+              reps: totalReps,
+              avg_form_score: Number(avgForm.toFixed(1)),
+              calories: Number(sessionState.totalCalories.toFixed(2)),
+              duration_sec: elapsedSec,
+              sets_completed: Math.max(1, sessionState.completedSets),
+              target_sets: sessionState.targetSets,
+              target_reps: sessionState.targetReps,
+              rest_sec: sessionState.restSec,
+            }),
+          });
+        } catch (_) {}
+      }
+      await refreshHistory();
+    }
+
+    async function handleWorkoutProgress(running, curReps, curForm, curCal, fbText) {
+      if (!running || sessionState.phase !== "active_set") return;
+      renderSetStatus(curReps);
+
+      if (curReps > sessionState.lastSeenReps) {
+        sessionState.lastSeenReps = curReps;
+        VoiceCoach.repBeep();
+      } else if (curForm < 80 && fbText && !fbText.includes("الكاميرا")) {
+        VoiceCoach.speak(fbText);
+      }
+
+      if (curReps >= sessionState.targetReps) {
+        sessionState.completedSets += 1;
+        sessionState.totalReps += curReps;
+        sessionState.totalCalories += curCal;
+        sessionState.formWeightedSum += curForm * curReps;
+
+        if (sessionState.completedSets >= sessionState.targetSets) {
+          clearRestTimer();
+          sessionState.phase = "completed";
+          VoiceCoach.workoutComplete();
+          VoiceCoach.speak("أحسنت! اكتملت جميع الجولات وتم حفظ التمرين", true);
+          renderSetStatus(curReps);
+          await saveAccumulatedWorkout(true);
+        } else {
+          sessionState.currentSet = sessionState.completedSets + 1;
+          VoiceCoach.setComplete();
+          VoiceCoach.speak(`انتهت الجولة ${sessionState.completedSets}. استرح الآن`, true);
+          startRestTimer();
+        }
+      }
+    }
+
+    if (el("btnRestPlus15")) {
+      el("btnRestPlus15").onclick = () => {
+        if (sessionState.phase !== "resting") return;
+        sessionState.restRemaining += 15;
+        sessionState.restTotal = Math.max(sessionState.restTotal, sessionState.restRemaining);
+        renderRestCard();
+      };
+    }
+    if (el("btnRestSkip")) {
+      el("btnRestSkip").onclick = () => {
+        if (sessionState.phase !== "resting") return;
+        beginNextSet();
+      };
+    }
+    for (const id of ["inputTargetSets", "inputTargetReps", "inputRestSec"]) {
+      if (el(id)) {
+        el(id).onchange = () => {
+          if (sessionState.phase === "idle") renderSetStatus(0);
+        };
+      }
     }
 
     async function refreshHistory() {
@@ -674,6 +1094,7 @@
             <thead>
               <tr>
                 <th>التمرين</th>
+                <th>الجولات</th>
                 <th>التكرارات</th>
                 <th>متوسط الجودة</th>
                 <th>السعرات</th>
@@ -685,6 +1106,7 @@
               ${rows.map((r) => `
                 <tr>
                   <td>${r.exercise_name_ar}</td>
+                  <td>${r.sets_completed ?? 1}/${r.target_sets ?? 1}</td>
                   <td><strong>${r.reps}</strong></td>
                   <td>${r.avg_form_score}%</td>
                   <td>${Number(r.calories).toFixed(1)}</td>
@@ -699,7 +1121,24 @@
 
     el("btnStart").onclick = async () => {
       try {
+        ensureAudioCtx();
         showError("");
+        clearRestTimer();
+        const cfg = readPlanConfig();
+        Object.assign(sessionState, {
+          phase: "active_set",
+          targetSets: cfg.targetSets,
+          targetReps: cfg.targetReps,
+          restSec: cfg.restSec,
+          currentSet: 1,
+          completedSets: 0,
+          totalReps: 0,
+          totalCalories: 0,
+          formWeightedSum: 0,
+          lastSeenReps: 0,
+          startedAtMs: Date.now(),
+        });
+        renderSetStatus(0);
         const data = await api("/api/start", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -708,6 +1147,8 @@
             exercise: selectedExercise,
           }),
         });
+        VoiceCoach.repBeep();
+        VoiceCoach.speak(`ابدأ الجولة الأولى، الهدف ${cfg.targetReps} تكرار`, true);
         applyStatus(data);
       } catch (e) {
         showError(e.message);
@@ -716,9 +1157,26 @@
 
     el("btnStop").onclick = async () => {
       try {
-        const res = await api("/api/stop?save=true", { method: "POST" });
-        applyStatus(res.status);
-        await refreshHistory();
+        clearRestTimer();
+        const curReps = Number(el("mReps")?.textContent || "0") || 0;
+        const curForm = Number((el("mForm")?.textContent || "100").replace("%", "")) || 100;
+        const curCal = Number(el("mCal")?.textContent || "0") || 0;
+        if (sessionState.phase === "active_set" && curReps > 0) {
+          sessionState.completedSets += 1;
+          sessionState.totalReps += curReps;
+          sessionState.totalCalories += curCal;
+          sessionState.formWeightedSum += curForm * curReps;
+        }
+        const hadWorkout = sessionState.totalReps > 0;
+        if (hadWorkout) {
+          await saveAccumulatedWorkout(true);
+        } else {
+          const res = await api("/api/stop?save=true", { method: "POST" });
+          applyStatus(res.status);
+          await refreshHistory();
+        }
+        sessionState.phase = "idle";
+        renderSetStatus(0);
       } catch (e) {
         showError(e.message);
       }
@@ -726,8 +1184,11 @@
 
     el("btnReset").onclick = async () => {
       try {
+        clearRestTimer();
+        sessionState.lastSeenReps = 0;
         const data = await api("/api/reset", { method: "POST" });
         applyStatus(data);
+        renderSetStatus(0);
       } catch (e) {
         showError(e.message);
       }

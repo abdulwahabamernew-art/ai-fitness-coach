@@ -233,14 +233,67 @@ class TestSessionStore(unittest.TestCase):
     def test_add_list_clear(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = SessionStore(Path(tmp) / "test.db")
-            saved = store.add_session("squat", "القرفصاء (Squat)", 12, 91.5, 3.84, 45)
-            self.assertEqual(saved["reps"], 12)
+            saved = store.add_session(
+                "squat",
+                "القرفصاء (Squat)",
+                36,
+                91.5,
+                11.52,
+                180,
+                sets_completed=3,
+                target_sets=3,
+                target_reps=12,
+                rest_sec=60,
+            )
+            self.assertEqual(saved["reps"], 36)
+            self.assertEqual(saved["sets_completed"], 3)
+            self.assertEqual(saved["target_sets"], 3)
+            self.assertEqual(saved["target_reps"], 12)
+            self.assertEqual(saved["rest_sec"], 60)
             rows = store.list_sessions()
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["exercise"], "squat")
+            self.assertEqual(rows[0]["sets_completed"], 3)
             deleted = store.clear_sessions()
             self.assertEqual(deleted, 1)
             self.assertEqual(store.list_sessions(), [])
+
+    def test_legacy_db_migration(self):
+        import sqlite3
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "legacy.db"
+            conn = sqlite3.connect(str(db_path))
+            conn.execute(
+                """
+                CREATE TABLE sessions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    exercise TEXT NOT NULL,
+                    exercise_name_ar TEXT NOT NULL,
+                    reps INTEGER NOT NULL,
+                    avg_form_score REAL NOT NULL,
+                    calories REAL NOT NULL,
+                    duration_sec INTEGER NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                INSERT INTO sessions (exercise, exercise_name_ar, reps, avg_form_score, calories, duration_sec, created_at)
+                VALUES ('pushup', 'الضغط (Push-up)', 10, 88.0, 2.9, 40, '2026-01-01 10:00:00')
+                """
+            )
+            conn.commit()
+            conn.close()
+
+            store = SessionStore(db_path)
+            rows = store.list_sessions()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["sets_completed"], 1)
+            self.assertEqual(rows[0]["target_sets"], 1)
+            self.assertEqual(rows[0]["target_reps"], 0)
+            self.assertEqual(rows[0]["rest_sec"], 0)
 
 
 if __name__ == "__main__":

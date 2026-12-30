@@ -1,4 +1,4 @@
-"""SQLite persistence for workout sessions."""
+"""SQLite persistence for workout sessions (with safe schema migration for sets)."""
 
 from __future__ import annotations
 
@@ -34,10 +34,28 @@ class SessionStore:
                     avg_form_score REAL NOT NULL,
                     calories REAL NOT NULL,
                     duration_sec INTEGER NOT NULL,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    sets_completed INTEGER NOT NULL DEFAULT 1,
+                    target_sets INTEGER NOT NULL DEFAULT 1,
+                    target_reps INTEGER NOT NULL DEFAULT 0,
+                    rest_sec INTEGER NOT NULL DEFAULT 0
                 )
                 """
             )
+            # Safe migration for existing databases created before sets support
+            existing_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(sessions)").fetchall()
+            }
+            migrations = [
+                ("sets_completed", "INTEGER NOT NULL DEFAULT 1"),
+                ("target_sets", "INTEGER NOT NULL DEFAULT 1"),
+                ("target_reps", "INTEGER NOT NULL DEFAULT 0"),
+                ("rest_sec", "INTEGER NOT NULL DEFAULT 0"),
+            ]
+            for col_name, col_def in migrations:
+                if col_name not in existing_cols:
+                    conn.execute(f"ALTER TABLE sessions ADD COLUMN {col_name} {col_def}")
             conn.commit()
 
     def add_session(
@@ -48,13 +66,24 @@ class SessionStore:
         avg_form_score: float,
         calories: float,
         duration_sec: int,
+        sets_completed: int = 1,
+        target_sets: int = 1,
+        target_reps: int = 0,
+        rest_sec: int = 0,
     ) -> dict[str, Any]:
         created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        sets_done = max(1, int(sets_completed))
+        sets_goal = max(1, int(target_sets))
+        reps_goal = max(0, int(target_reps))
+        rest_s = max(0, int(rest_sec))
         with self._lock, closing(self._connect()) as conn:
             cur = conn.execute(
                 """
-                INSERT INTO sessions (exercise, exercise_name_ar, reps, avg_form_score, calories, duration_sec, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO sessions (
+                    exercise, exercise_name_ar, reps, avg_form_score, calories,
+                    duration_sec, created_at, sets_completed, target_sets, target_reps, rest_sec
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     exercise,
@@ -64,6 +93,10 @@ class SessionStore:
                     round(float(calories), 2),
                     int(duration_sec),
                     created_at,
+                    sets_done,
+                    sets_goal,
+                    reps_goal,
+                    rest_s,
                 ),
             )
             conn.commit()
@@ -77,6 +110,10 @@ class SessionStore:
             "calories": round(float(calories), 2),
             "duration_sec": int(duration_sec),
             "created_at": created_at,
+            "sets_completed": sets_done,
+            "target_sets": sets_goal,
+            "target_reps": reps_goal,
+            "rest_sec": rest_s,
         }
 
     def list_sessions(self, limit: int = 20) -> list[dict[str, Any]]:

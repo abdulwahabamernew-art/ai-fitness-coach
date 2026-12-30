@@ -42,6 +42,18 @@ class ExerciseRequest(BaseModel):
     exercise: str
 
 
+class SaveSessionRequest(BaseModel):
+    exercise: str | None = None
+    reps: int | None = None
+    avg_form_score: float | None = None
+    calories: float | None = None
+    duration_sec: int | None = None
+    sets_completed: int = 1
+    target_sets: int = 1
+    target_reps: int = 0
+    rest_sec: int = 0
+
+
 class CoachService:
     """Manages capture thread, MediaPipe Pose inference, rep tracking, and JPEG stream."""
 
@@ -136,21 +148,37 @@ class CoachService:
                 self._started_at = time.monotonic()
         return self.status()
 
-    def save_current_session(self) -> dict[str, Any] | None:
+    def save_custom_session(self, req: SaveSessionRequest) -> dict[str, Any] | None:
         with self._lock:
             snap = self.tracker.snapshot()
-            spec_name = self.tracker.spec.name_ar
-            duration = int(max(0.0, time.monotonic() - self._started_at)) if self._started_at else 0
-        if snap.reps <= 0:
+            ex_key = req.exercise if (req.exercise and req.exercise in EXERCISE_SPECS) else snap.exercise
+            spec_name = EXERCISE_SPECS[ex_key].name_ar
+            elapsed = int(max(0.0, time.monotonic() - self._started_at)) if self._started_at else 0
+            reps = int(req.reps) if req.reps is not None else snap.reps
+            avg_score = float(req.avg_form_score) if req.avg_form_score is not None else snap.avg_form_score
+            calories = (
+                float(req.calories)
+                if req.calories is not None
+                else (reps * EXERCISE_SPECS[ex_key].calories_per_rep)
+            )
+            duration = int(req.duration_sec) if req.duration_sec is not None else elapsed
+        if reps <= 0:
             return None
         return self.store.add_session(
-            exercise=snap.exercise,
+            exercise=ex_key,
             exercise_name_ar=spec_name,
-            reps=snap.reps,
-            avg_form_score=snap.avg_form_score,
-            calories=snap.calories,
+            reps=reps,
+            avg_form_score=avg_score,
+            calories=calories,
             duration_sec=duration,
+            sets_completed=req.sets_completed,
+            target_sets=req.target_sets,
+            target_reps=req.target_reps,
+            rest_sec=req.rest_sec,
         )
+
+    def save_current_session(self) -> dict[str, Any] | None:
+        return self.save_custom_session(SaveSessionRequest())
 
     def _open_capture(self, source: str) -> cv2.VideoCapture:
         if source.isdigit():
@@ -292,8 +320,8 @@ def api_reset():
 
 
 @app.post("/api/sessions/save")
-def api_save_session():
-    saved = coach.save_current_session()
+def api_save_session(req: SaveSessionRequest | None = None):
+    saved = coach.save_custom_session(req or SaveSessionRequest())
     if saved is None:
         raise HTTPException(status_code=400, detail="لا توجد تكرارات لحفظها بعد.")
     return {"session": saved}
