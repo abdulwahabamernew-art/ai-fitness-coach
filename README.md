@@ -148,7 +148,8 @@ ai-fitness-coach/
 │   ├── index.html             # الواجهة العربية RTL والتوجيه الصوتي والجولات
 │   └── guides/                # صور واقعية JPG، عروض حركية WebP، ومخططات SVG
 ├── docs/
-│   └── images/                # صورة الغلاف الرئيسية للواجهة على GitHub
+│   ├── images/                # صورة الغلاف الرئيسية للواجهة على GitHub
+│   └── presentation/          # العرض التقديمي بالعربية (PPTX وPDF وHTML وأصول الصور)
 ├── evaluation/
 │   ├── benchmark_2d_vs_3d.py  # أداة المقارنة العلمية (محاكاة + فيديو حقيقي)
 │   └── results/               # تقرير report.md وmetrics.csv/json والرسوم البيانية
@@ -162,6 +163,8 @@ ai-fitness-coach/
 
 ## 📄 ملفات المشاركة والتقارير
 
+* 🎤 **العرض التقديمي بالعربية (PDF — 14 شريحة):** [`docs/presentation/AI_Fitness_Coach_Presentation_AR.pdf`](docs/presentation/AI_Fitness_Coach_Presentation_AR.pdf)
+* 📊 **العرض التقديمي القابل للتعديل (PowerPoint):** [`docs/presentation/AI_Fitness_Coach_Presentation_AR.pptx`](docs/presentation/AI_Fitness_Coach_Presentation_AR.pptx)
 * 📱 **ملخص المشروع للعرض على الهاتف (PDF):** [`PROJECT_SUMMARY_AR.pdf`](PROJECT_SUMMARY_AR.pdf)
 * 📝 **ملخص تعريفي مبسّط (غير تقني):** [`PROJECT_SUMMARY_AR.md`](PROJECT_SUMMARY_AR.md)
 * 📈 **تقرير المقارنة العلمية (`2D vs 3D`):** [`evaluation/results/report.md`](evaluation/results/report.md)
