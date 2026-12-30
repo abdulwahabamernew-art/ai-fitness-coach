@@ -1,0 +1,10 @@
+# متطلبات مشروع المدرّب الرياضي الذكي (AI Fitness Coach)
+# يوصى باستخدام Python 3.11 أو 3.12 لتوافق كامل مع MediaPipe على Windows.
+
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+numpy>=1.26.0,<2.0
+opencv-python>=4.10.0
+mediapipe>=0.10.14
+python-multipart>=0.0.12

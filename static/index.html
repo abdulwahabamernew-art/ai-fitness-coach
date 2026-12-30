@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>المدرّب الرياضي الذكي | AI Fitness Coach</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111a2e;
+      --surface-2: #17233b;
+      --border: #243452;
+      --text: #eef2f7;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background: radial-gradient(circle at top right, #14223d 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px 20px 36px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 14px 18px;
+      background: rgba(17, 26, 46, 0.85);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .brand h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+    .brand p {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .status-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .pill.ok {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: var(--accent-soft);
+      color: #6ee7b7;
+    }
+    .pill.warn {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.12);
+      color: #fcd34d;
+    }
+    .pill.danger {
+      border-color: rgba(239, 68, 68, 0.5);
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .card-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stream-wrap {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #070b14;
+      aspect-ratio: 16 / 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stream-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .feedback-banner {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      background: var(--accent-soft);
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #a7f3d0;
+    }
+    .feedback-banner.warn {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.12);
+      color: #fde68a;
+    }
+
+    .error-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      font-size: 0.85rem;
+      display: none;
+    }
+
+    .exercise-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .ex-btn {
+      text-align: right;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .ex-btn:hover { border-color: #3b82f6; }
+    .ex-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .ex-btn .name { font-weight: 700; font-size: 0.88rem; display: block; }
+    .ex-btn .desc { font-size: 0.74rem; color: var(--muted); display: block; margin-top: 2px; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .metric {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+    .metric .label { font-size: 0.75rem; color: var(--muted); }
+    .metric .val { font-size: 1.55rem; font-weight: 800; margin-top: 2px; }
+    .metric.primary .val { color: #34d399; font-size: 2.1rem; }
+
+    .progress-bar-bg {
+      height: 12px;
+      border-radius: 999px;
+      background: #0a1222;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #059669, #34d399);
+      transition: width 0.12s linear;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    button.btn {
+      flex: 1 1 auto;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    button.btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #042f2e;
+    }
+    button.btn-danger {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+    button.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .source-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .source-row input[type="text"] {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0a1222;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+
+    .tip {
+      font-size: 0.79rem;
+      color: var(--muted);
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px dashed var(--border);
+    }
+
+    .history-card { margin-top: 18px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .empty { color: var(--muted); font-size: 0.85rem; padding: 12px 0; text-align: center; }
+
+    footer {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>المدرّب الرياضي الذكي (AI Fitness Coach)</h1>
+        <p>تحليل وضعية الجسم وعدّ التكرارات وتقييم الأداء في الزمن الحقيقي باستخدام MediaPipe Pose + OpenCV</p>
+      </div>
+      <div class="status-pills">
+        <span id="runPill" class="pill">متوقف</span>
+        <span id="fpsPill" class="pill">FPS: 0</span>
+        <span id="modelPill" class="pill warn">جاري التحقق من النموذج...</span>
+        <button id="btnShutdownServer" class="btn btn-danger" style="flex:0 0 auto;padding:5px 12px;font-size:0.78rem;">إيقاف السيرفر</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Video panel -->
+      <section class="card">
+        <div class="card-title">
+          <span>البث المباشر وتحليل الهيكل العظمي</span>
+          <button id="btnDownloadModel" class="btn" style="flex:0 0 auto;padding:6px 12px;font-size:0.78rem;">تحميل نموذج Pose</button>
+        </div>
+        <div class="stream-wrap">
+          <img id="streamImg" src="/api/stream" alt="بث التمرين المباشر" />
+        </div>
+        <div id="feedbackBox" class="feedback-banner">استعد داخل إطار الكاميرا ثم اضغط «بدء التمرين»</div>
+        <div id="errorBox" class="error-box"></div>
+      </section>
+
+      <!-- Control panel -->
+      <aside class="card">
+        <div class="card-title"><span>اختيار التمرين</span></div>
+        <div id="exerciseGrid" class="exercise-grid"></div>
+
+        <div class="metrics">
+          <div class="metric primary">
+            <div class="label">عدد التكرارات</div>
+            <div id="mReps" class="val">0</div>
+          </div>
+          <div class="metric">
+            <div class="label">زاوية المفصل</div>
+            <div id="mAngle" class="val">0°</div>
+          </div>
+          <div class="metric">
+            <div class="label">جودة الأداء</div>
+            <div id="mForm" class="val">100%</div>
+          </div>
+          <div class="metric">
+            <div class="label">السعرات (تقديرية)</div>
+            <div id="mCal" class="val">0.0</div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;font-size:0.76rem;color:var(--muted);margin-bottom:4px;">
+          <span>مدى الحركة</span>
+          <span id="mProgress">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div id="progressFill" class="progress-bar-fill"></div>
+        </div>
+
+        <div class="source-row">
+          <input id="sourceInput" type="text" value="0" placeholder="رقم الكاميرا (0) أو مسار فيديو" />
+          <label class="btn" style="flex:0 0 auto;padding:9px 12px;">
+            رفع فيديو
+            <input id="videoUpload" type="file" accept=".mp4,.avi,.mov,.mkv,.webm" hidden />
+          </label>
+        </div>
+
+        <div class="controls">
+          <button id="btnStart" class="btn btn-primary">بدء التمرين</button>
+          <button id="btnStop" class="btn btn-danger">إيقاف وحفظ</button>
+          <button id="btnReset" class="btn">تصفير</button>
+        </div>
+
+        <div id="exerciseTip" class="tip">قف بزاوية جانبية أو نصف جانبية بحيث يظهر الجسم كاملًا.</div>
+      </aside>
+    </div>
+
+    <section class="card history-card">
+      <div class="card-title">
+        <span>سجل الجلسات المحفوظة</span>
+        <button id="btnClearHistory" class="btn" style="flex:0 0 auto;padding:6px 12px;font-size:0.76rem;">مسح السجل</button>
+      </div>
+      <div id="historyWrap" class="empty">لا توجد جلسات محفوظة بعد.</div>
+    </section>
+
+    <footer>AI Fitness Coach — FastAPI + MediaPipe Pose + OpenCV | يعمل محليًا بدون إنترنت بعد تحميل النموذج</footer>
+  </div>
+
+  <script>
+    let selectedExercise = "squat";
+    let exerciseSpecs = [];
+    let statusTimer = null;
+    let isShuttingDown = false;
+
+    const el = (id) => document.getElementById(id);
+
+    async function api(url, options = {}) {
+      const res = await fetch(url, options);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function renderExercises() {
+      const grid = el("exerciseGrid");
+      grid.innerHTML = "";
+      for (const spec of exerciseSpecs) {
+        const btn = document.createElement("button");
+        btn.className = "ex-btn" + (spec.key === selectedExercise ? " active" : "");
+        btn.innerHTML = `<span class="name">${spec.name_ar}</span><span class="desc">${spec.primary_label_ar}: ${Math.round(spec.down_angle)}°–${Math.round(spec.up_angle)}°</span>`;
+        btn.onclick = async () => {
+          selectedExercise = spec.key;
+          renderExercises();
+          el("exerciseTip").textContent = spec.tip_ar;
+          try {
+            await api("/api/exercise", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ exercise: selectedExercise }),
+            });
+          } catch (e) {
+            showError(e.message);
+          }
+        };
+        grid.appendChild(btn);
+      }
+      const cur = exerciseSpecs.find((s) => s.key === selectedExercise);
+      if (cur) el("exerciseTip").textContent = cur.tip_ar;
+    }
+
+    function showError(msg) {
+      const box = el("errorBox");
+      if (!msg) {
+        box.style.display = "none";
+        box.textContent = "";
+        return;
+      }
+      box.style.display = "block";
+      box.textContent = msg;
+    }
+
+    function applyStatus(data) {
+      const running = Boolean(data.running);
+      el("runPill").textContent = running ? `يعمل (${data.duration_sec || 0}ث)` : "متوقف";
+      el("runPill").className = "pill " + (running ? "ok" : "");
+      el("fpsPill").textContent = `FPS: ${data.fps || 0}`;
+
+      const pose = data.pose || {};
+      const modelPill = el("modelPill");
+      if (!pose.mediapipe_installed) {
+        modelPill.textContent = "mediapipe غير مثبت";
+        modelPill.className = "pill warn";
+      } else if (pose.model_exists || pose.has_solutions_api) {
+        modelPill.textContent = pose.model_exists ? "نموذج Tasks جاهز" : "Solutions API جاهز";
+        modelPill.className = "pill ok";
+      } else {
+        modelPill.textContent = "النموذج غير محمّل";
+        modelPill.className = "pill warn";
+      }
+
+      const t = data.tracker || {};
+      el("mReps").textContent = t.reps ?? 0;
+      el("mAngle").textContent = `${Math.round(t.angle ?? 0)}°`;
+      el("mForm").textContent = `${Math.round(t.form_score ?? 100)}%`;
+      el("mCal").textContent = Number(t.calories ?? 0).toFixed(1);
+      const prog = Math.max(0, Math.min(100, Number(t.progress ?? 0)));
+      el("mProgress").textContent = `${Math.round(prog)}%`;
+      el("progressFill").style.width = `${prog}%`;
+
+      const fb = el("feedbackBox");
+      fb.textContent = t.feedback_ar || "استعد داخل إطار الكاميرا";
+      fb.className = "feedback-banner" + ((t.form_score ?? 100) < 80 ? " warn" : "");
+
+      showError(data.last_error || "");
+    }
+
+    async function refreshStatus() {
+      if (isShuttingDown) return;
+      try {
+        const data = await api("/api/status");
+        applyStatus(data);
+      } catch (_) {}
+    }
+
+    async function refreshHistory() {
+      try {
+        const data = await api("/api/sessions");
+        const rows = data.sessions || [];
+        const wrap = el("historyWrap");
+        if (!rows.length) {
+          wrap.className = "empty";
+          wrap.innerHTML = "لا توجد جلسات محفوظة بعد.";
+          return;
+        }
+        wrap.className = "";
+        wrap.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>التمرين</th>
+                <th>التكرارات</th>
+                <th>متوسط الجودة</th>
+                <th>السعرات</th>
+                <th>المدة</th>
+                <th>التاريخ</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r) => `
+                <tr>
+                  <td>${r.exercise_name_ar}</td>
+                  <td><strong>${r.reps}</strong></td>
+                  <td>${r.avg_form_score}%</td>
+                  <td>${Number(r.calories).toFixed(1)}</td>
+                  <td>${r.duration_sec} ث</td>
+                  <td>${r.created_at}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>`;
+      } catch (_) {}
+    }
+
+    el("btnStart").onclick = async () => {
+      try {
+        showError("");
+        const data = await api("/api/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source: el("sourceInput").value.trim() || "0",
+            exercise: selectedExercise,
+          }),
+        });
+        applyStatus(data);
+      } catch (e) {
+        showError(e.message);
+      }
+    };
+
+    el("btnStop").onclick = async () => {
+      try {
+        const res = await api("/api/stop?save=true", { method: "POST" });
+        applyStatus(res.status);
+        await refreshHistory();
+      } catch (e) {
+        showError(e.message);
+      }
+    };
+
+    el("btnReset").onclick = async () => {
+      try {
+        const data = await api("/api/reset", { method: "POST" });
+        applyStatus(data);
+      } catch (e) {
+        showError(e.message);
+      }
+    };
+
+    el("btnDownloadModel").onclick = async () => {
+      const btn = el("btnDownloadModel");
+      btn.disabled = true;
+      btn.textContent = "جاري التحميل...";
+      try {
+        await api("/api/model/download", { method: "POST" });
+        await refreshStatus();
+      } catch (e) {
+        showError(e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "تحميل نموذج Pose";
+      }
+    };
+
+    el("videoUpload").onchange = async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const data = await api("/api/upload-video", { method: "POST", body: fd });
+        el("sourceInput").value = data.path;
+      } catch (e) {
+        showError(e.message);
+      }
+    };
+
+    el("btnClearHistory").onclick = async () => {
+      try {
+        await api("/api/sessions", { method: "DELETE" });
+        await refreshHistory();
+      } catch (e) {
+        showError(e.message);
+      }
+    };
+
+    el("btnShutdownServer").onclick = async () => {
+      if (!confirm("هل تريد إيقاف السيرفر بالكامل الآن؟")) return;
+      const btn = el("btnShutdownServer");
+      isShuttingDown = true;
+      if (statusTimer) {
+        clearInterval(statusTimer);
+        statusTimer = null;
+      }
+      btn.disabled = true;
+      btn.textContent = "جاري الإيقاف...";
+      showError("");
+
+      const runPill = el("runPill");
+      runPill.textContent = "جاري إيقاف السيرفر...";
+      runPill.className = "pill warn";
+
+      const fb = el("feedbackBox");
+      fb.textContent = "جاري إرسال أمر الإيقاف والتحقق من توقف السيرفر...";
+      fb.className = "feedback-banner warn";
+
+      // Release MJPEG stream connection before stopping the server
+      const img = el("streamImg");
+      if (img) img.removeAttribute("src");
+
+      try {
+        await fetch("/api/server/shutdown", { method: "POST" });
+      } catch (_) {
+        // Expected if server closes the connection immediately
+      }
+
+      // Actively verify /api/health stops responding
+      let stoppedConfirmed = false;
+      for (let i = 0; i < 16; i++) {
+        await new Promise((r) => setTimeout(r, 350));
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 500);
+          const resp = await fetch("/api/health", { cache: "no-store", signal: ctrl.signal });
+          clearTimeout(t);
+          if (!resp.ok) {
+            stoppedConfirmed = true;
+            break;
+          }
+        } catch (_) {
+          stoppedConfirmed = true;
+          break;
+        }
+      }
+
+      if (stoppedConfirmed) {
+        runPill.textContent = "السيرفر متوقف ✓";
+        runPill.className = "pill danger";
+        el("fpsPill").textContent = "FPS: 0";
+        fb.textContent = "✓ تم التأكيد: السيرفر متوقف تماماً الآن. يمكنك إغلاق النافذة بأمان.";
+        fb.className = "feedback-banner";
+        btn.textContent = "السيرفر متوقف";
+        el("btnStart").disabled = true;
+        el("btnStop").disabled = true;
+        el("btnReset").disabled = true;
+      } else {
+        isShuttingDown = false;
+        btn.disabled = false;
+        btn.textContent = "إيقاف السيرفر";
+        runPill.textContent = "ما زال يعمل!";
+        runPill.className = "pill warn";
+        showError("تحذير: السيرفر لا يزال يستجيب بعد طلب الإيقاف. حاول مجدداً أو أغلقه من مدير المهام.");
+        statusTimer = setInterval(refreshStatus, 450);
+      }
+    };
+
+    (async function init() {
+      try {
+        const ex = await api("/api/exercises");
+        exerciseSpecs = ex.exercises || [];
+        renderExercises();
+      } catch (e) {
+        showError(e.message);
+      }
+      await refreshStatus();
+      await refreshHistory();
+      statusTimer = setInterval(refreshStatus, 450);
+    })();
+  </script>
+</body>
+</html>

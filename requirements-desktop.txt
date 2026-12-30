@@ -1,0 +1,2 @@
+# Optional desktop shell dependency for Windows (not needed for headless/browser mode)
+pywebview>=6.0,<7.0
