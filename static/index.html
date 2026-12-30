@@ -291,6 +291,28 @@
       font-weight: 500;
       color: var(--muted);
     }
+    .guide-toggle {
+      display: inline-flex;
+      gap: 4px;
+      background: #0a1222;
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .guide-toggle button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.71rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .guide-toggle button.active {
+      background: var(--accent-soft);
+      color: #6ee7b7;
+    }
     .guide-img-wrap {
       position: relative;
       border-radius: 10px;
@@ -452,12 +474,16 @@
         <div class="guide-card">
           <div class="guide-header">
             <span id="guideTitle">دليل الوضعية الصحيحة</span>
-            <span class="guide-sub">اضغط للتكبير</span>
+            <div class="guide-toggle" role="tablist" aria-label="نمط عرض الدليل">
+              <button id="btnGuidePhoto" class="active" type="button">صورة</button>
+              <button id="btnGuideVideo" type="button">حركة</button>
+              <button id="btnGuideDiagram" type="button">مخطط</button>
+            </div>
           </div>
           <div id="guideImgWrap" class="guide-img-wrap" title="اضغط لتكبير الصورة التعليمية">
-            <img id="guideImg" src="/static/guides/squat.svg" alt="صورة تعليمية للوضعية الصحيحة" />
+            <img id="guideImg" src="/static/guides/squat.jpg" alt="صورة تعليمية للوضعية الصحيحة" />
           </div>
-          <div class="guide-labels">
+          <div id="guideLabels" class="guide-labels">
             <span>الوضعية الابتدائية</span>
             <span>الوضعية الصحيحة (أقصى مدى)</span>
           </div>
@@ -472,7 +498,7 @@
           <span id="guideModalTitle">دليل الوضعية الصحيحة</span>
           <button id="btnCloseGuideModal" class="btn" style="flex:0 0 auto;padding:5px 12px;font-size:0.78rem;">إغلاق</button>
         </div>
-        <img id="guideModalImg" src="/static/guides/squat.svg" alt="تكبير الصورة التعليمية للوضعية الصحيحة" />
+        <img id="guideModalImg" src="/static/guides/squat.jpg" alt="تكبير الصورة التعليمية للوضعية الصحيحة" />
       </div>
     </div>
 
@@ -502,10 +528,17 @@
       return data;
     }
 
+    let guideViewMode = "photo"; // "photo" | "video" | "diagram"
+
     function updateGuide(spec) {
       if (!spec) return;
       const title = `دليل الوضعية الصحيحة — ${spec.name_ar}`;
-      const imgUrl = spec.guide_image || `/static/guides/${spec.key}.svg`;
+      const photoUrl = spec.guide_image || `/static/guides/${spec.key}.jpg`;
+      const videoUrl = spec.guide_video || `/static/guides/${spec.key}.webp`;
+      const diagramUrl = spec.guide_diagram || `/static/guides/${spec.key}.svg`;
+      const imgUrl = guideViewMode === "diagram"
+        ? diagramUrl
+        : (guideViewMode === "video" ? videoUrl : photoUrl);
       if (el("guideTitle")) el("guideTitle").textContent = title;
       if (el("guideImg")) {
         el("guideImg").src = imgUrl;
@@ -516,6 +549,14 @@
         el("guideModalImg").src = imgUrl;
         el("guideModalImg").alt = title;
       }
+      if (el("guideLabels")) {
+        el("guideLabels").innerHTML = guideViewMode === "video"
+          ? `<span>عرض حركي متكرر خفيف (بداية ↔ أقصى مدى)</span><span>اضغط للتكبير</span>`
+          : `<span>الوضعية الابتدائية</span><span>الوضعية الصحيحة (أقصى مدى)</span>`;
+      }
+      if (el("btnGuidePhoto")) el("btnGuidePhoto").classList.toggle("active", guideViewMode === "photo");
+      if (el("btnGuideVideo")) el("btnGuideVideo").classList.toggle("active", guideViewMode === "video");
+      if (el("btnGuideDiagram")) el("btnGuideDiagram").classList.toggle("active", guideViewMode === "diagram");
       const list = el("guidePoints");
       if (list) {
         const pts = spec.form_points_ar || [];
@@ -730,6 +771,24 @@
     };
 
     const guideModal = el("guideModal");
+    if (el("btnGuidePhoto")) {
+      el("btnGuidePhoto").onclick = () => {
+        guideViewMode = "photo";
+        updateGuide(exerciseSpecs.find((s) => s.key === selectedExercise));
+      };
+    }
+    if (el("btnGuideVideo")) {
+      el("btnGuideVideo").onclick = () => {
+        guideViewMode = "video";
+        updateGuide(exerciseSpecs.find((s) => s.key === selectedExercise));
+      };
+    }
+    if (el("btnGuideDiagram")) {
+      el("btnGuideDiagram").onclick = () => {
+        guideViewMode = "diagram";
+        updateGuide(exerciseSpecs.find((s) => s.key === selectedExercise));
+      };
+    }
     if (el("guideImgWrap") && guideModal) {
       el("guideImgWrap").onclick = () => guideModal.classList.add("open");
     }

@@ -44,6 +44,8 @@ class ExerciseSpec:
     asymmetry_threshold_deg: float = 18.0
     min_rep_duration_sec: float = 0.65
     guide_image: str = ""
+    guide_diagram: str = ""
+    guide_video: str = ""
     form_points_ar: tuple[str, ...] = ()
 
 
@@ -63,7 +65,9 @@ EXERCISE_SPECS: dict[str, ExerciseSpec] = {
         bilateral=True,
         asymmetry_threshold_deg=18.0,
         min_rep_duration_sec=0.75,
-        guide_image="/static/guides/squat.svg",
+        guide_image="/static/guides/squat.jpg",
+        guide_diagram="/static/guides/squat.svg",
+        guide_video="/static/guides/squat.webp",
         form_points_ar=(
             "أبعد قدميك بمقدار عرض الكتفين مع توجيه الأصابع للخارج قليلًا.",
             "ارجع بالورك للخلف والأسفل حتى تصبح الفخذان بمستوى موازٍ للأرض.",
@@ -85,7 +89,9 @@ EXERCISE_SPECS: dict[str, ExerciseSpec] = {
         bilateral=True,
         asymmetry_threshold_deg=20.0,
         min_rep_duration_sec=0.65,
-        guide_image="/static/guides/pushup.svg",
+        guide_image="/static/guides/pushup.jpg",
+        guide_diagram="/static/guides/pushup.svg",
+        guide_video="/static/guides/pushup.webp",
         form_points_ar=(
             "ضع راحتي اليدين أسفل الكتفين مباشرةً مع شد عضلات البطن.",
             "حافظ على خط مستقيم من الرأس حتى الكاحلين دون ارتخاء الورك.",
@@ -107,7 +113,9 @@ EXERCISE_SPECS: dict[str, ExerciseSpec] = {
         bilateral=False,
         asymmetry_threshold_deg=22.0,
         min_rep_duration_sec=0.60,
-        guide_image="/static/guides/bicep_curl.svg",
+        guide_image="/static/guides/bicep_curl.jpg",
+        guide_diagram="/static/guides/bicep_curl.svg",
+        guide_video="/static/guides/bicep_curl.webp",
         form_points_ar=(
             "قف منتصبًا مع ثبات الكتفين للخلف وشد الجذع دون تأرجح.",
             "أبقِ المرفقين ملاصقين لجانبي الجسم طوال حركة الرفع والخفض.",
@@ -129,7 +137,9 @@ EXERCISE_SPECS: dict[str, ExerciseSpec] = {
         bilateral=False,
         asymmetry_threshold_deg=25.0,
         min_rep_duration_sec=0.70,
-        guide_image="/static/guides/lunge.svg",
+        guide_image="/static/guides/lunge.jpg",
+        guide_diagram="/static/guides/lunge.svg",
+        guide_video="/static/guides/lunge.webp",
         form_points_ar=(
             "تقدّم بخطوة ثابتة للأمام بحيث تنثني كلتا الركبتين بزاوية تقارب 90°.",
             "تأكد من محاذاة الركبة الأمامية فوق الكاحل وعدم تجاوزها المبالغ لأصابع القدم.",
@@ -153,6 +163,8 @@ def list_exercise_specs() -> list[dict[str, Any]]:
             "calories_per_rep": spec.calories_per_rep,
             "bilateral": spec.bilateral,
             "guide_image": spec.guide_image,
+            "guide_diagram": spec.guide_diagram,
+            "guide_video": spec.guide_video,
             "form_points_ar": list(spec.form_points_ar),
         }
         for spec in EXERCISE_SPECS.values()
