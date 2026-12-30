@@ -1,10 +1,15 @@
-"""MediaPipe Pose wrapper supporting both Tasks API (.task) and legacy Solutions API."""
+"""MediaPipe Pose wrapper supporting both Tasks API (.task) and legacy Solutions API.
+
+Provides both 2D normalized image landmarks (for overlay rendering & framing checks)
+and 3D metric ``pose_world_landmarks`` (for camera-angle-invariant joint angles).
+"""
 
 from __future__ import annotations
 
 import threading
 import time
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +22,9 @@ POSE_MODEL_URL = (
     "pose_landmarker_lite/float16/latest/pose_landmarker_lite.task"
 )
 
+Landmark2D = tuple[float, float, float]  # (x, y, visibility)
+Landmark3D = tuple[float, float, float, float]  # (x, y, z, visibility)
+
 # Skeleton edges for drawing (major body joints)
 POSE_CONNECTIONS: list[tuple[int, int]] = [
     (11, 12),
@@ -27,6 +35,14 @@ POSE_CONNECTIONS: list[tuple[int, int]] = [
     (23, 25), (25, 27),
     (24, 26), (26, 28),
 ]
+
+
+@dataclass(frozen=True)
+class PoseResult:
+    """Combined 2D image landmarks and optional 3D world landmarks for one frame."""
+
+    landmarks_2d: list[Landmark2D]
+    world_landmarks_3d: list[Landmark3D] | None = None
 
 
 class PoseEngine:
@@ -68,6 +84,7 @@ class PoseEngine:
             "model_exists": self.model_path.is_file(),
             "model_path": str(self.model_path),
             "active_mode": self._mode,
+            "supports_3d": True,
             "last_error": self._last_error,
         }
 
@@ -92,8 +109,9 @@ class PoseEngine:
                     base_options=base_options,
                     running_mode=mp.tasks.vision.RunningMode.VIDEO,
                     num_poses=1,
-                    min_pose_detection_confidence=0.5,
-                    min_tracking_confidence=0.5,
+                    min_pose_detection_confidence=0.55,
+                    min_pose_presence_confidence=0.55,
+                    min_tracking_confidence=0.55,
                 )
                 self._detector = mp.tasks.vision.PoseLandmarker.create_from_options(options)
                 self._mode = "tasks"
@@ -106,8 +124,8 @@ class PoseEngine:
                     static_image_mode=False,
                     model_complexity=1,
                     smooth_landmarks=True,
-                    min_detection_confidence=0.5,
-                    min_tracking_confidence=0.5,
+                    min_detection_confidence=0.55,
+                    min_tracking_confidence=0.55,
                 )
                 self._mode = "solutions"
                 self._last_error = None
@@ -117,8 +135,8 @@ class PoseEngine:
                 "لم يتم العثور على نموذج pose_landmarker_lite.task ولا على واجهة MediaPipe Solutions."
             )
 
-    def detect(self, frame_bgr: np.ndarray) -> list[tuple[float, float, float]] | None:
-        """Return 33 normalized landmarks as [(x, y, visibility), ...] or None."""
+    def detect_pose(self, frame_bgr: np.ndarray) -> PoseResult | None:
+        """Return both 2D image landmarks and 3D world landmarks (if available)."""
         mode = self._ensure_loaded()
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
 
@@ -136,15 +154,49 @@ class PoseEngine:
                 if not result.pose_landmarks:
                     return None
                 lm_list = result.pose_landmarks[0]
-                return [(float(p.x), float(p.y), float(getattr(p, "visibility", 1.0) or 1.0)) for p in lm_list]
+                landmarks_2d: list[Landmark2D] = [
+                    (float(p.x), float(p.y), float(getattr(p, "visibility", 1.0) or 1.0))
+                    for p in lm_list
+                ]
+                world_3d: list[Landmark3D] | None = None
+                raw_world = getattr(result, "pose_world_landmarks", None)
+                if raw_world and len(raw_world) > 0:
+                    world_3d = [
+                        (
+                            float(p.x),
+                            float(p.y),
+                            float(p.z),
+                            float(getattr(p, "visibility", 1.0) or 1.0),
+                        )
+                        for p in raw_world[0]
+                    ]
+                return PoseResult(landmarks_2d=landmarks_2d, world_landmarks_3d=world_3d)
 
             result = self._detector.process(rgb)
             if not result.pose_landmarks:
                 return None
-            return [
+            landmarks_2d = [
                 (float(p.x), float(p.y), float(getattr(p, "visibility", 1.0) or 1.0))
                 for p in result.pose_landmarks.landmark
             ]
+            world_3d = None
+            raw_world = getattr(result, "pose_world_landmarks", None)
+            if raw_world and getattr(raw_world, "landmark", None):
+                world_3d = [
+                    (
+                        float(p.x),
+                        float(p.y),
+                        float(p.z),
+                        float(getattr(p, "visibility", 1.0) or 1.0),
+                    )
+                    for p in raw_world.landmark
+                ]
+            return PoseResult(landmarks_2d=landmarks_2d, world_landmarks_3d=world_3d)
+
+    def detect(self, frame_bgr: np.ndarray) -> list[Landmark2D] | None:
+        """Backward-compatible helper returning only 2D landmarks."""
+        pose = self.detect_pose(frame_bgr)
+        return pose.landmarks_2d if pose is not None else None
 
     def close(self) -> None:
         with self._lock:
@@ -159,15 +211,16 @@ class PoseEngine:
 
 def draw_pose_overlay(
     frame_bgr: np.ndarray,
-    landmarks: list[tuple[float, float, float]] | None,
+    landmarks: list[Landmark2D] | None,
     highlight_triplet: tuple[int, int, int],
     angle: float,
     reps: int,
     stage: str,
     progress: float,
     form_score: float,
+    angle_mode: str = "2d",
 ) -> np.ndarray:
-    """Draw skeleton, active joint angle, and compact HUD onto a BGR frame."""
+    """Draw skeleton, active joint angle, mode badge, and compact HUD onto a BGR frame."""
     out = frame_bgr.copy()
     h, w = out.shape[:2]
 
@@ -209,8 +262,13 @@ def draw_pose_overlay(
     cv2.rectangle(out, (bar_x1, bar_y2 - fill_h), (bar_x2, bar_y2), fill_color, -1)
 
     # Top-left compact HUD
-    cv2.rectangle(out, (14, 14), (250, 74), (15, 23, 42), -1)
+    cv2.rectangle(out, (14, 14), (270, 74), (15, 23, 42), -1)
     cv2.putText(out, f"REPS: {reps}", (24, 42), cv2.FONT_HERSHEY_SIMPLEX, 0.78, (248, 250, 252), 2, cv2.LINE_AA)
     cv2.putText(out, f"STAGE: {stage.upper()}", (24, 65), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (52, 211, 153), 1, cv2.LINE_AA)
+
+    mode_text = "3D" if angle_mode.lower() == "3d" else "2D"
+    mode_color = (52, 211, 153) if mode_text == "3D" else (251, 191, 36)
+    cv2.rectangle(out, (208, 20), (260, 44), (30, 41, 59), -1)
+    cv2.putText(out, mode_text, (220, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.55, mode_color, 2, cv2.LINE_AA)
 
     return out

@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from coach import EXERCISE_SPECS, ExerciseTracker, SessionStore, list_exercise_specs
@@ -29,6 +30,7 @@ RUNS_DIR.mkdir(parents=True, exist_ok=True)
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="AI Fitness Coach API", version="1.0.0")
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
 class StartRequest(BaseModel):
@@ -184,25 +186,30 @@ class CoachService:
                 if not is_file:
                     frame = cv2.flip(frame, 1)
 
-                landmarks = None
+                landmarks_2d = None
+                world_3d = None
                 try:
-                    landmarks = self.pose_engine.detect(frame)
+                    pose_result = self.pose_engine.detect_pose(frame)
+                    if pose_result is not None:
+                        landmarks_2d = pose_result.landmarks_2d
+                        world_3d = pose_result.world_landmarks_3d
                 except Exception as exc:
                     with self._lock:
                         self._last_error = str(exc)
 
                 with self._lock:
-                    snap = self.tracker.update(landmarks)
+                    snap = self.tracker.update(landmarks_2d, world_landmarks=world_3d)
 
                 annotated = draw_pose_overlay(
                     frame,
-                    landmarks,
+                    landmarks_2d,
                     snap.highlight_triplet,
                     snap.angle,
                     snap.reps,
                     snap.stage,
                     snap.progress,
                     snap.form_score,
+                    angle_mode=snap.angle_mode,
                 )
                 enc_ok, buf = cv2.imencode(".jpg", annotated, [int(cv2.IMWRITE_JPEG_QUALITY), 82])
                 now = time.monotonic()

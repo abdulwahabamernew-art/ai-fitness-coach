@@ -269,6 +269,86 @@
       border: 1px dashed var(--border);
     }
 
+    .guide-card {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+    }
+    .guide-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #6ee7b7;
+    }
+    .guide-sub {
+      font-size: 0.73rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .guide-img-wrap {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #111a2e;
+      cursor: zoom-in;
+    }
+    .guide-img-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+    }
+    .guide-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 6px;
+      padding: 0 4px;
+    }
+    .guide-points {
+      margin-top: 8px;
+      padding-right: 16px;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
+    .guide-points li + li { margin-top: 3px; }
+
+    .guide-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(2, 6, 23, 0.86);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .guide-modal.open { display: flex; }
+    .guide-modal-inner {
+      max-width: 920px;
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+    .guide-modal-inner img {
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      display: block;
+    }
+
     .history-card { margin-top: 18px; }
     table {
       width: 100%;
@@ -300,6 +380,7 @@
       </div>
       <div class="status-pills">
         <span id="runPill" class="pill">متوقف</span>
+        <span id="modePill" class="pill">2D</span>
         <span id="fpsPill" class="pill">FPS: 0</span>
         <span id="modelPill" class="pill warn">جاري التحقق من النموذج...</span>
         <button id="btnShutdownServer" class="btn btn-danger" style="flex:0 0 auto;padding:5px 12px;font-size:0.78rem;">إيقاف السيرفر</button>
@@ -367,7 +448,32 @@
         </div>
 
         <div id="exerciseTip" class="tip">قف بزاوية جانبية أو نصف جانبية بحيث يظهر الجسم كاملًا.</div>
+
+        <div class="guide-card">
+          <div class="guide-header">
+            <span id="guideTitle">دليل الوضعية الصحيحة</span>
+            <span class="guide-sub">اضغط للتكبير</span>
+          </div>
+          <div id="guideImgWrap" class="guide-img-wrap" title="اضغط لتكبير الصورة التعليمية">
+            <img id="guideImg" src="/static/guides/squat.svg" alt="صورة تعليمية للوضعية الصحيحة" />
+          </div>
+          <div class="guide-labels">
+            <span>الوضعية الابتدائية</span>
+            <span>الوضعية الصحيحة (أقصى مدى)</span>
+          </div>
+          <ul id="guidePoints" class="guide-points"></ul>
+        </div>
       </aside>
+    </div>
+
+    <div id="guideModal" class="guide-modal" role="dialog" aria-modal="true" aria-label="تكبير صورة الوضعية الصحيحة">
+      <div class="guide-modal-inner">
+        <div class="card-title" style="margin-bottom:10px;">
+          <span id="guideModalTitle">دليل الوضعية الصحيحة</span>
+          <button id="btnCloseGuideModal" class="btn" style="flex:0 0 auto;padding:5px 12px;font-size:0.78rem;">إغلاق</button>
+        </div>
+        <img id="guideModalImg" src="/static/guides/squat.svg" alt="تكبير الصورة التعليمية للوضعية الصحيحة" />
+      </div>
     </div>
 
     <section class="card history-card">
@@ -396,6 +502,27 @@
       return data;
     }
 
+    function updateGuide(spec) {
+      if (!spec) return;
+      const title = `دليل الوضعية الصحيحة — ${spec.name_ar}`;
+      const imgUrl = spec.guide_image || `/static/guides/${spec.key}.svg`;
+      if (el("guideTitle")) el("guideTitle").textContent = title;
+      if (el("guideImg")) {
+        el("guideImg").src = imgUrl;
+        el("guideImg").alt = title;
+      }
+      if (el("guideModalTitle")) el("guideModalTitle").textContent = title;
+      if (el("guideModalImg")) {
+        el("guideModalImg").src = imgUrl;
+        el("guideModalImg").alt = title;
+      }
+      const list = el("guidePoints");
+      if (list) {
+        const pts = spec.form_points_ar || [];
+        list.innerHTML = pts.map((p) => `<li>${p}</li>`).join("");
+      }
+    }
+
     function renderExercises() {
       const grid = el("exerciseGrid");
       grid.innerHTML = "";
@@ -407,6 +534,7 @@
           selectedExercise = spec.key;
           renderExercises();
           el("exerciseTip").textContent = spec.tip_ar;
+          updateGuide(spec);
           try {
             await api("/api/exercise", {
               method: "POST",
@@ -420,7 +548,10 @@
         grid.appendChild(btn);
       }
       const cur = exerciseSpecs.find((s) => s.key === selectedExercise);
-      if (cur) el("exerciseTip").textContent = cur.tip_ar;
+      if (cur) {
+        el("exerciseTip").textContent = cur.tip_ar;
+        updateGuide(cur);
+      }
     }
 
     function showError(msg) {
@@ -454,8 +585,17 @@
       }
 
       const t = data.tracker || {};
+      const modePill = el("modePill");
+      if (modePill) {
+        const is3d = (t.angle_mode || "2d").toLowerCase() === "3d";
+        modePill.textContent = is3d ? "تتبّع 3D" : "تتبّع 2D";
+        modePill.className = "pill " + (is3d ? "ok" : "warn");
+      }
       el("mReps").textContent = t.reps ?? 0;
-      el("mAngle").textContent = `${Math.round(t.angle ?? 0)}°`;
+      const asym = Number(t.asymmetry_deg ?? 0);
+      el("mAngle").textContent = asym >= 10
+        ? `${Math.round(t.angle ?? 0)}° (فرق ${Math.round(asym)}°)`
+        : `${Math.round(t.angle ?? 0)}°`;
       el("mForm").textContent = `${Math.round(t.form_score ?? 100)}%`;
       el("mCal").textContent = Number(t.calories ?? 0).toFixed(1);
       const prog = Math.max(0, Math.min(100, Number(t.progress ?? 0)));
@@ -588,6 +728,19 @@
         showError(e.message);
       }
     };
+
+    const guideModal = el("guideModal");
+    if (el("guideImgWrap") && guideModal) {
+      el("guideImgWrap").onclick = () => guideModal.classList.add("open");
+    }
+    if (el("btnCloseGuideModal") && guideModal) {
+      el("btnCloseGuideModal").onclick = () => guideModal.classList.remove("open");
+    }
+    if (guideModal) {
+      guideModal.onclick = (ev) => {
+        if (ev.target === guideModal) guideModal.classList.remove("open");
+      };
+    }
 
     el("btnShutdownServer").onclick = async () => {
       if (!confirm("هل تريد إيقاف السيرفر بالكامل الآن؟")) return;
